@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duel au crépuscule — 黄昏の決闘</title>
+<link rel="stylesheet" href="css/estampe.css">
+
+<div class="tate" aria-hidden="true">黄昏の決闘<span class="cachet">二本先取</span></div>
+
+<div class="wrap">
+  <header>
+    <div class="kicker">黄昏の決闘</div>
+    <h1>Duel au crépuscule</h1>
+    <div class="sub">Cinq combattants, quatre décors &nbsp;·&nbsp; <em>藍 対 朱</em></div>
+  </header>
+
+  <div class="estampe" id="estampe">
+    <div class="sceau" aria-hidden="true">決闘</div>
+    <div class="ecran" id="ecran" hidden></div>
+    <canvas id="cv" width="960" height="440" hidden></canvas>
+  </div>
+
+  <div class="pad" id="pad">
+    <div class="grp">
+      <button data-k="KeyQ"><i>◀</i><em>Gauche</em></button>
+      <button data-k="KeyD"><i>▶</i><em>Droite</em></button>
+    </div>
+    <div class="grp">
+      <button data-k="KeyS"><i>守</i><em>Garde</em></button>
+      <button data-k="KeyZ"><i>跳</i><em>Saut</em></button>
+      <button data-k="KeyF"><i>拳</i><em>Poing</em></button>
+      <button data-k="KeyG"><i>蹴</i><em>Pied</em></button>
+    </div>
+  </div>
+
+  <div class="barre" id="barre" hidden>
+    <button id="rejouer">Rejouer ce combat</button>
+    <button id="auMenu">Changer de combat</button>
+  </div>
+
+  <div class="notes">
+    <div>
+      <b><span>壱</span> Joueur 1</b>
+      <kbd>Q</kbd> <kbd>D</kbd> se déplacer · <kbd>Z</kbd> sauter · <kbd>S</kbd> garder<br>
+      <kbd>F</kbd> poing · <kbd>G</kbd> pied<br>
+      <kbd>S</kbd>+<kbd>F</kbd> · <kbd>S</kbd>+<kbd>G</kbd> les deux spéciaux
+    </div>
+    <div>
+      <b><span>弐</span> Joueur 2</b>
+      <kbd>←</kbd> <kbd>→</kbd> se déplacer · <kbd>↑</kbd> sauter · <kbd>↓</kbd> garder<br>
+      <kbd>K</kbd> poing · <kbd>L</kbd> pied<br>
+      <kbd>↓</kbd>+<kbd>K</kbd> · <kbd>↓</kbd>+<kbd>L</kbd> les deux spéciaux
+    </div>
+    <div>
+      <b><span>心得</span> Règles</b>
+      La garde absorbe l'essentiel des dégâts mais te cloue au sol.<br>
+      Le pied frappe fort et laisse une longue ouverture.<br>
+      Un spécial se lance au sol, garde tenue : il porte loin, s'arme lentement
+      et se recharge — les deux sceaux au bord de la jauge disent quand il revient.<br>
+      <kbd>Échap</kbd> revient au choix du combat.
+    </div>
+  </div>
+</div>
+
+<script src="js/donnees.js"></script>
+<script src="js/decor.js"></script>
+<script src="js/combattant.js"></script>
+<script src="js/ia.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/jeu.js"></script>
+</html>

@@ -1,0 +1,282 @@
+/* estampe.css — l'habillage : la page est le papier washi, le cadre est
+   l'estampe. L'écran de sélection s'affiche à la place du canvas, dans le
+   même cadre, si bien que le jeu et son menu forment un seul objet. */
+
+:root{
+  --sumi:#171310;        /* 墨  encre */
+  --sumi-clair:#4A403A;
+  --washi:#E9DCC2;       /* 生成 papier brut */
+  --washi-clair:#F3EAD6;
+  --kin:#B08D2A;         /* 金  or patiné */
+  --shu:#B3352A;         /* 朱  vermillon */
+  --mincho:"Yu Mincho","YuMincho","Hiragino Mincho ProN","MS Mincho","Songti SC","Noto Serif JP",serif;
+  --gothic:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+
+body{
+  margin:0; color:var(--sumi);
+  background-color:var(--washi);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='150' height='150' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E"),
+    radial-gradient(120% 90% at 50% 0%, #F3EAD6 0%, #E4D5B8 100%);
+  background-attachment:fixed;
+  font-family:var(--gothic);
+  display:flex; justify-content:center; padding:28px 16px 56px;
+}
+.wrap{width:100%; max-width:960px}
+
+/* 縦書き — bandeau vertical, hors flux, sur les grands écrans */
+.tate{
+  position:fixed; left:26px; top:50%; transform:translateY(-50%);
+  writing-mode:vertical-rl; font-family:var(--mincho);
+  font-size:17px; letter-spacing:.34em; color:var(--sumi);
+  display:none; align-items:center; gap:18px;
+}
+.tate .cachet{
+  writing-mode:vertical-rl; background:var(--shu); color:var(--washi-clair);
+  font-size:13px; letter-spacing:.24em; padding:9px 4px; border-radius:2px;
+}
+@media (min-width:1180px){ .tate{display:flex} }
+
+header{margin-bottom:18px}
+h1{
+  margin:0; font-family:var(--mincho); font-size:26px; font-weight:400;
+  letter-spacing:.3em; text-transform:uppercase; line-height:1.2;
+}
+.kicker{
+  display:flex; align-items:center; gap:12px;
+  margin-bottom:9px; font-family:var(--mincho); font-size:15px;
+  letter-spacing:.3em; color:var(--shu);
+}
+.kicker::after{content:''; flex:1; height:1px; background:linear-gradient(90deg,var(--kin),transparent)}
+.sub{
+  margin-top:9px; font-size:12px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--sumi-clair);
+}
+.sub em{font-style:normal; font-family:var(--mincho); letter-spacing:.2em; text-transform:none; font-size:13px}
+
+/* Le cadre : bord d'encre, filet d'or, sceau au coin */
+.estampe{position:relative; padding:9px; background:var(--sumi)}
+.estampe::after{
+  content:''; position:absolute; inset:4px; border:1px solid rgba(176,141,42,.42);
+  pointer-events:none;
+}
+.estampe.en-menu{padding:9px}
+.sceau{
+  position:absolute; right:-13px; top:-13px; z-index:2;
+  width:50px; height:50px; background:var(--shu); color:var(--washi-clair);
+  display:grid; place-items:center; border-radius:2px; transform:rotate(-4deg);
+  font-family:var(--mincho); font-size:16px; line-height:1.05;
+  writing-mode:vertical-rl; letter-spacing:.06em;
+  box-shadow:0 6px 14px -8px rgba(23,19,16,.8);
+}
+canvas{display:block; width:100%; height:auto; background:#0C1226; touch-action:none}
+
+/* ──────────────────  選び — l'écran de sélection  ────────────────── */
+
+.ecran{
+  --enc:#E9DCC2;
+  padding:30px 30px 24px; color:var(--enc);
+  font-size:13px; line-height:1.6;
+}
+.ecran-tete{margin-bottom:26px}
+.ecran-mon{
+  display:block; font-family:var(--mincho); font-size:15px;
+  letter-spacing:.34em; color:#D98C6A; margin-bottom:8px;
+}
+.ecran-tete h2{
+  margin:0; font-family:var(--mincho); font-weight:400; font-size:24px;
+  letter-spacing:.24em; text-transform:uppercase;
+}
+.ecran-tete p{margin:8px 0 0; color:rgba(233,220,194,.62); font-size:12.5px}
+
+.bloc{margin-bottom:24px}
+.bloc h3{
+  display:flex; align-items:baseline; gap:10px; margin:0 0 11px;
+  font-size:11px; font-weight:500; letter-spacing:.2em; text-transform:uppercase;
+  color:rgba(233,220,194,.72);
+}
+.bloc h3 .mon{
+  font-family:var(--mincho); font-size:16px; letter-spacing:.1em;
+  text-transform:none; color:#D98C6A;
+}
+.bloc h3::after{content:''; flex:1; height:1px; background:rgba(233,220,194,.14)}
+
+.rangee{display:flex; flex-wrap:wrap; gap:9px}
+.rangee-fine{margin-top:9px}
+.rangee.eteint{opacity:.34}
+.resume{
+  margin:11px 0 0; color:rgba(233,220,194,.6); font-size:12.5px;
+  border-left:2px solid rgba(176,141,42,.5); padding-left:11px;
+}
+
+.pastille{
+  display:flex; align-items:baseline; gap:9px;
+  padding:9px 15px; cursor:pointer;
+  font-family:var(--gothic); font-size:13px; color:var(--enc);
+  background:transparent; border:1px solid rgba(233,220,194,.28); border-radius:2px;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.pastille .mon{font-family:var(--mincho); font-size:17px; letter-spacing:.08em}
+.pastille:hover:not(:disabled){background:rgba(233,220,194,.09); border-color:rgba(233,220,194,.55)}
+.pastille[aria-pressed="true"]{
+  background:var(--shu); border-color:var(--shu); color:var(--washi-clair);
+}
+.pastille:disabled{opacity:.3; cursor:not-allowed}
+.pastille-fine{padding:6px 12px; font-size:12px}
+.pastille-fine .mon{font-size:14px}
+
+.camps{display:grid; grid-template-columns:1fr 1fr; gap:24px}
+.camp.verrouille{opacity:.42}
+.camp-tete{
+  display:flex; align-items:baseline; gap:9px; margin-bottom:10px;
+  padding-bottom:8px; border-bottom:1px solid rgba(233,220,194,.14);
+}
+.camp-mon{
+  font-family:var(--mincho); font-size:20px; color:#D98C6A;
+  width:26px; height:26px; display:grid; place-items:center;
+  border:1px solid rgba(217,140,106,.45); border-radius:2px;
+}
+.camp-titre{font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:rgba(233,220,194,.72)}
+.camp-verrou{margin:9px 0 0; font-size:11.5px; color:rgba(233,220,194,.5); font-style:italic}
+
+.grille{display:grid; grid-template-columns:repeat(auto-fit,minmax(62px,1fr)); gap:7px}
+.carte{
+  --teinte:#E9DCC2; --ombre:#4A403A;
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:10px 4px 8px; cursor:pointer;
+  background:rgba(233,220,194,.05); color:var(--enc);
+  border:1px solid rgba(233,220,194,.20); border-radius:2px;
+  transition:background .15s, border-color .15s, transform .1s;
+}
+.carte-mon{font-family:var(--mincho); font-size:23px; line-height:1; color:var(--teinte)}
+.carte-nom{font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:rgba(233,220,194,.66)}
+.carte:hover:not(:disabled){background:rgba(233,220,194,.11); border-color:var(--teinte); transform:translateY(-1px)}
+.carte.choisie{
+  background:var(--ombre); border-color:var(--teinte);
+  box-shadow:inset 0 0 0 1px rgba(233,220,194,.14);
+}
+.carte.choisie .carte-mon{color:var(--washi-clair)}
+.carte.choisie .carte-nom{color:var(--washi-clair)}
+.carte:disabled{cursor:not-allowed}
+.carte-hasard .carte-mon{color:rgba(233,220,194,.62)}
+
+.fiche{
+  --teinte:#E9DCC2;
+  margin-top:12px; padding:13px 14px;
+  background:rgba(233,220,194,.045); border:1px solid rgba(233,220,194,.13);
+  border-left:2px solid var(--teinte); border-radius:2px;
+}
+.fiche.apercu{background:rgba(233,220,194,.09)}
+.fiche-tete{display:flex; align-items:baseline; gap:9px; flex-wrap:wrap; margin-bottom:11px}
+.fiche-mon{font-family:var(--mincho); font-size:24px; line-height:1; color:var(--teinte)}
+.fiche-nom{font-size:12px; letter-spacing:.2em; text-transform:uppercase}
+.fiche-epithete{font-family:var(--mincho); font-size:12.5px; color:rgba(233,220,194,.6)}
+.fiche-vide{margin:0; font-size:12px; color:rgba(233,220,194,.55)}
+
+.stats{display:grid; gap:5px; margin-bottom:11px}
+.stat{display:grid; grid-template-columns:58px 1fr; align-items:center; gap:9px}
+.stat-nom{font-size:10px; letter-spacing:.11em; text-transform:uppercase; color:rgba(233,220,194,.6)}
+.stat-piste{display:block; height:5px; background:rgba(23,19,16,.55); border-radius:1px; overflow:hidden}
+.stat-piste i{display:block; height:100%; background:var(--teinte); transition:width .18s ease-out}
+
+.traits{margin:0; display:grid; grid-template-columns:auto 1fr; gap:3px 10px; font-size:12px}
+.traits dt{
+  font-size:9.5px; letter-spacing:.14em; text-transform:uppercase;
+  color:rgba(233,220,194,.5); padding-top:2px;
+}
+.traits dd{margin:0; color:rgba(233,220,194,.85)}
+
+/* 必殺 — les deux coups spéciaux, sous les traits */
+/* la grille porte les deux colonnes pour que les kanji s'alignent d'un coup
+   à l'autre, quelle que soit leur longueur — d'où le `display:contents` */
+.coups{
+  list-style:none; margin:11px 0 0; padding:11px 0 0;
+  border-top:1px solid rgba(233,220,194,.12);
+  display:grid; grid-template-columns:auto 1fr; gap:8px 9px; align-items:start;
+}
+.coup{display:contents}
+.coup-mon{font-family:var(--mincho); font-size:15px; line-height:1.25; color:var(--teinte)}
+.coup-corps{display:grid; gap:1px; font-size:12px}
+.coup-corps b{font-weight:600; color:rgba(233,220,194,.92)}
+.coup-entree{
+  font-size:9.5px; letter-spacing:.13em; text-transform:uppercase;
+  color:rgba(201,162,39,.8);
+}
+.coup-resume{color:rgba(233,220,194,.62); font-size:11.5px}
+
+.ecran-pied{
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+  flex-wrap:wrap; padding-top:18px; border-top:1px solid rgba(233,220,194,.14);
+}
+.note{margin:0; font-size:11.5px; color:rgba(233,220,194,.5); max-width:52ch}
+.commencer{
+  display:flex; align-items:baseline; gap:11px;
+  padding:12px 24px; cursor:pointer;
+  background:var(--shu); color:var(--washi-clair);
+  border:1px solid var(--shu); border-radius:2px;
+  font-family:var(--gothic); font-size:14px; letter-spacing:.1em;
+  transition:filter .15s;
+}
+.commencer .mon{font-family:var(--mincho); font-size:18px; letter-spacing:.14em}
+.commencer:hover{filter:brightness(1.14)}
+.commencer:active{transform:translateY(1px)}
+
+/* ──────────────────  manettes et notes  ────────────────── */
+
+.pad{display:none; gap:9px; margin-top:14px; justify-content:space-between}
+.pad .grp{display:flex; gap:9px}
+.pad button{
+  width:64px; height:60px; padding:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:2px;
+}
+.pad i{font-style:normal; font-family:var(--mincho); font-size:19px; line-height:1}
+.pad em{font-style:normal; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--sumi-clair)}
+
+.barre{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:18px}
+select,.barre button{
+  font-family:var(--gothic); font-size:13px; letter-spacing:.06em; color:var(--sumi);
+  background:var(--washi-clair); border:1px solid var(--sumi); border-radius:2px;
+  padding:8px 13px; cursor:pointer; transition:background .14s, color .14s;
+}
+.pad button{
+  font-family:var(--gothic); font-size:13px; color:var(--sumi);
+  background:var(--washi-clair); border:1px solid var(--sumi); border-radius:2px;
+  cursor:pointer; transition:background .14s, color .14s;
+}
+select:hover,.barre button:hover,.pad button:hover{background:var(--sumi); color:var(--washi-clair)}
+.pad button:hover em{color:rgba(243,234,214,.7)}
+.barre button:active,.pad button:active{transform:translateY(1px)}
+#rejouer{border-color:var(--shu); color:var(--shu)}
+#rejouer:hover{background:var(--shu); color:var(--washi-clair)}
+:focus-visible{outline:2px solid var(--shu); outline-offset:2px}
+.ecran :focus-visible{outline-color:#E8A85C}
+
+.notes{
+  margin-top:26px; padding-top:20px; border-top:1px solid rgba(23,19,16,.18);
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(238px,1fr));
+  gap:22px 34px; font-size:13px; line-height:1.85; color:var(--sumi-clair);
+}
+.notes b{
+  display:flex; align-items:baseline; gap:8px; margin-bottom:5px;
+  color:var(--sumi); font-weight:500; font-size:12px;
+  letter-spacing:.18em; text-transform:uppercase;
+}
+.notes b span{font-family:var(--mincho); font-size:17px; letter-spacing:.08em; color:var(--shu); text-transform:none}
+kbd{
+  font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:var(--sumi);
+  background:rgba(255,255,255,.45); border:1px solid rgba(23,19,16,.32);
+  border-radius:2px; padding:1px 5px;
+}
+
+@media (max-width:760px){
+  .pad{display:flex}
+  h1{font-size:20px; letter-spacing:.2em}
+  .ecran{padding:22px 18px 18px}
+  .camps{grid-template-columns:1fr; gap:20px}
+  .ecran-pied{flex-direction:column; align-items:stretch}
+  .commencer{justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){ *{transition:none !important} }
