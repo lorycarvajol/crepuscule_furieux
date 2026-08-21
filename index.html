@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Duel au crépuscule — 黄昏の決闘</title>
 <link rel="stylesheet" href="css/estampe.css">
 
@@ -18,19 +18,27 @@
     <div class="sceau" aria-hidden="true">決闘</div>
     <div class="ecran" id="ecran" hidden></div>
     <canvas id="cv" width="960" height="440" hidden></canvas>
-  </div>
 
-  <div class="pad" id="pad">
-    <div class="grp">
-      <button data-k="KeyQ"><i>◀</i><em>Gauche</em></button>
-      <button data-k="KeyD"><i>▶</i><em>Droite</em></button>
+    <!-- 指 — les manettes, posées sur l'estampe elle-même : les pouces restent
+         dans les coins bas, là où le décor est le plus calme, et le centre du
+         combat n'est jamais couvert. Deux touches 必 remplacent l'accord
+         garde+coup, intenable à un pouce. -->
+    <div class="pad" id="pad">
+      <div class="pouce pouce-g">
+        <button class="tche" data-k="KeyZ" aria-label="Sauter"><i>跳</i></button>
+        <button class="tche" data-k="KeyS" aria-label="Garder"><i>守</i></button>
+        <button class="tche" data-k="KeyQ" aria-label="Aller à gauche"><i>◀</i></button>
+        <button class="tche" data-k="KeyD" aria-label="Aller à droite"><i>▶</i></button>
+      </div>
+      <div class="pouce pouce-d">
+        <button class="tche tche-spe" data-k="Spe1A" aria-label="Premier spécial"><i>必</i><em>壱</em></button>
+        <button class="tche tche-spe" data-k="Spe2A" aria-label="Second spécial"><i>必</i><em>弐</em></button>
+        <button class="tche" data-k="KeyF" aria-label="Poing"><i>拳</i></button>
+        <button class="tche" data-k="KeyG" aria-label="Pied"><i>蹴</i></button>
+      </div>
     </div>
-    <div class="grp">
-      <button data-k="KeyS"><i>守</i><em>Garde</em></button>
-      <button data-k="KeyZ"><i>跳</i><em>Saut</em></button>
-      <button data-k="KeyF"><i>拳</i><em>Poing</em></button>
-      <button data-k="KeyG"><i>蹴</i><em>Pied</em></button>
-    </div>
+
+    <p class="tourner">横 &nbsp;·&nbsp; Tourne l'appareil : l'estampe est un paysage.</p>
   </div>
 
   <div class="barre" id="barre" hidden>
@@ -43,7 +51,8 @@
       <b><span>壱</span> Joueur 1</b>
       <kbd>Q</kbd> <kbd>D</kbd> se déplacer · <kbd>Z</kbd> sauter · <kbd>S</kbd> garder<br>
       <kbd>F</kbd> poing · <kbd>G</kbd> pied<br>
-      <kbd>S</kbd>+<kbd>F</kbd> · <kbd>S</kbd>+<kbd>G</kbd> les deux spéciaux
+      <kbd>S</kbd>+<kbd>F</kbd> · <kbd>S</kbd>+<kbd>G</kbd> les deux spéciaux<br>
+      <span class="au-pouce">Au pouce, les deux touches <span class="mon">必</span> les lancent d'un doigt.</span>
     </div>
     <div>
       <b><span>弐</span> Joueur 2</b>
@@ -65,6 +74,7 @@
 <script src="js/donnees.js"></script>
 <script src="js/decor.js"></script>
 <script src="js/combattant.js"></script>
+<script src="js/effets.js"></script>
 <script src="js/ia.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/menu.js"></script>

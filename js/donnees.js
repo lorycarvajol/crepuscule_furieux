@@ -206,3 +206,109 @@ const SCENES = [
   { id:'col',        nom:'Le col enneigé',              mon:'雪の峠',   particules:'neige'  },
   { id:'erables',    nom:'La vallée des érables',       mon:'紅葉の谷', particules:'erable' }
 ];
+
+/* ─────────────────────────  骨 — le squelette et ses poses  ─────────────────
+
+   Les postures étaient écrites en dur, un `moveTo/lineTo` par état : d'où des
+   coups qui passaient de « bras plié » à « bras tendu » sans rien entre les
+   deux. Elles sont maintenant des angles d'articulations, que le dessin
+   interpole — ce qui donne l'armement, l'accompagnement et le dépassement,
+   les trois choses qui font qu'un coup se sent partir et arriver.
+
+   Les valeurs ci-dessous ont été relevées sur l'ancien dessin, pas réinventées :
+   la silhouette est la même, elle sait seulement bouger.
+
+   Convention d'angle : **degrés depuis la verticale basse, positifs vers
+   l'avant**. 0 pend le long du corps, 90 pointe droit devant, 180 lève.
+   Un membre s'écrit `[épaule, coude]` ou `[hanche, genou]`, avec un troisième
+   terme facultatif : l'étirement.
+
+   `hanche` abaisse (positif) ou relève le bassin — le souffle au repos, le
+   tassement de la garde. `buste` penche le torse, positif vers l'avant.
+   `tete` incline la tête et ses rubans. */
+
+const OS = { cuisse: 18.5, tibia: 16.5, bras: 12.7, avantBras: 12.6 };
+
+/* L'étirement des deux poses de frappe, et donc la référence de « pleine
+   extension » : c'est à cette valeur que l'allonge de la fiche agit tout à
+   fait sur le membre. Voir `chaine()`. */
+const ETIRE_PLEIN = 1.9;
+
+const POSES = {
+
+  /* 構え — la garde, dont tout part et où tout revient */
+  garde:   { hanche: 0, buste:  0, tete:  0,
+             brasAv: [ 39, -18], brasAr: [-39,  18],
+             jambeAv: [ 18,  14], jambeAr: [-13, -14] },
+
+  /* 呼吸 — le souffle : la garde monte et descend à peine */
+  souffle: { hanche: 2, buste: -1, tete:  1,
+             brasAv: [ 42, -15], brasAr: [-42,  20],
+             jambeAv: [ 17,  13], jambeAr: [-12, -13] },
+
+  /* 歩 — le pas est un chassé, pas une marche : la garde ne se défait jamais.
+     Les deux clés sont les deux extrêmes, que le dessin fait battre. */
+  marcheA: { hanche: 1, buste:  3, tete:  0,
+             brasAv: [ 24, -10], brasAr: [-52,  26],
+             jambeAv: [ 30,  20], jambeAr: [-25, -18] },
+  marcheB: { hanche:-1, buste:  3, tete:  0,
+             brasAv: [ 50, -24], brasAr: [-28,  12],
+             jambeAv: [  9,   8], jambeAr: [ -6,  -9] },
+
+  /* 跳 — en l'air, les jambes se ramassent */
+  saut:    { hanche: 4, buste:  6, tete: -3,
+             brasAv: [ 58, -34], brasAr: [-58,  28],
+             jambeAv: [ 45,  31], jambeAr: [-41,  34] },
+
+  /* 守 — la garde basse. Le bassin descend pour de bon : `haut` valait déjà 74
+     au lieu de 94 pendant la garde, mais le dessin, lui, ne se tassait pas. */
+  block:   { hanche: 8, buste: -5, tete:  2,
+             brasAv: [ 58,  52], brasAr: [-48, -40],
+             jambeAv: [ 48,  32], jambeAr: [-45, -30] },
+
+  /* 被弾 — encaisser : le buste part en arrière, les appuis se calent */
+  touche:  { hanche: 2, buste: -8, tete: -6,
+             brasAv: [-14, -45], brasAr: [-56, -18],
+             jambeAv: [ 28,  24], jambeAr: [-30, -26] },
+
+  /* 倒 — à terre. Le corps entier bascule par ailleurs ; ici il ne reste
+     qu'à laisser les membres retomber. */
+  ko:      { hanche: 6, buste:  4, tete:  8,
+             brasAv: [ 30, -46], brasAr: [-34, -56],
+             jambeAv: [ 34,  26], jambeAr: [-16, -34] },
+
+  /* 拳 — le poing, en trois temps.
+     溜め : le poing se recule et le buste se ferme — c'est l'armement qui
+     rend la frappe lisible, et il n'existait pas. */
+  poingArme:   { hanche: 2, buste:-11, tete: -2,
+                 brasAv: [-32, -62], brasAr: [ 48,  22],
+                 jambeAv: [ 25,  21], jambeAr: [-24, -20] },
+  /* 打 : le bras s'étire pour atteindre la portée réelle du coup. L'étirement
+     est assumé — c'est le « smear » du dessin animé, et sans lui un bras long
+     de 25px ne saurait pas porter à 54.
+
+     88 et non 90 : `ELAN` dépasse sa cible d'environ 9 %, soit ici une dizaine
+     de degrés. Viser 88 fait culminer le poing juste au-dessus de l'horizontale
+     puis retomber au niveau de la poitrine — un direct qui claque. Viser 92
+     l'envoyait à hauteur de tête, et le coup se lisait comme un crochet. La
+     clé est posée pour que le dépassement tombe juste, pas la pose finale. */
+  poingFrappe: { hanche: 2, buste:  9, tete:  3,
+                 brasAv: [ 88,  88, 1.9], brasAr: [-52, -22],
+                 jambeAv: [ 30,  24], jambeAr: [-26, -21] },
+  /* 戻 : le geste file au-delà avant de se ranger */
+  poingRetour: { hanche: 1, buste:  3, tete:  1,
+                 brasAv: [ 26, -34], brasAr: [-34,  12],
+                 jambeAv: [ 22,  18], jambeAr: [-18, -16] },
+
+  /* 蹴 — le pied. 溜め : le genou monte, le pied se replie sous la cuisse,
+     le buste part en arrière pour faire contrepoids. */
+  piedArme:    { hanche: 0, buste:-15, tete: -4,
+                 brasAv: [-24, -52], brasAr: [-62, -14],
+                 jambeAv: [ 60, -20], jambeAr: [-14, -11] },
+  piedFrappe:  { hanche: 0, buste:-17, tete: -5,
+                 brasAv: [-34, -64], brasAr: [-72, -24],
+                 jambeAv: [103, 105, 1.9], jambeAr: [-18, -14] },
+  piedRetour:  { hanche: 1, buste: -9, tete: -2,
+                 brasAv: [-14, -44], brasAr: [-58, -14],
+                 jambeAv: [ 42,  22], jambeAr: [-20, -16] }
+};

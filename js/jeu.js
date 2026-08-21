@@ -10,17 +10,25 @@ const estampe = document.getElementById('estampe');
 const touches = {}, pressees = new Set();
 const bloquees = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
 
-const MAP_J1 = ['KeyQ', 'KeyD', 'KeyZ', 'KeyS', 'KeyF', 'KeyG', 'KeyA'];
-const MAP_J2 = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyK', 'KeyL', 'ArrowLeft'];
+/* gauche, droite, saut, garde, poing, pied, gauche bis, puis les deux touches
+   de spécial. Ces deux dernières n'existent qu'au pouce : elles n'ont pas de
+   équivalent clavier, où l'accord garde+coup se fait sans peine. */
+const MAP_J1 = ['KeyQ', 'KeyD', 'KeyZ', 'KeyS', 'KeyF', 'KeyG', 'KeyA', 'Spe1A', 'Spe2A'];
+const MAP_J2 = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyK', 'KeyL', 'ArrowLeft', 'Spe1B', 'Spe2B'];
 
+/* Une touche 必 tient lieu d'accord : elle pose la garde et le coup dans la
+   même image, ce que le moteur lit exactement comme garde+poing au clavier. La
+   garde reste ensuite tenue tant que le doigt reste posé — ce qui est juste,
+   puisque le doigt est bien posé. */
 function entree(cfg){
+  const spe1 = touches[cfg[7]], spe2 = touches[cfg[8]];
   return {
     gauche: touches[cfg[0]] || touches[cfg[6]],
     droite: touches[cfg[1]],
     saut:   touches[cfg[2]],
-    garde:  touches[cfg[3]],
-    poing:  pressees.has(cfg[4]),
-    pied:   pressees.has(cfg[5])
+    garde:  touches[cfg[3]] || spe1 || spe2,
+    poing:  pressees.has(cfg[4]) || pressees.has(cfg[7]),
+    pied:   pressees.has(cfg[5]) || pressees.has(cfg[8])
   };
 }
 const REPOS = { gauche:false, droite:false, saut:false, garde:false, poing:false, pied:false };
@@ -34,15 +42,55 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { touches[e.code] = false; });
 
+/* 指 — les manettes au pouce.
+
+   On suit les doigts par identifiant de pointeur, et non par survol : à deux
+   pouces, le survol d'un doigt relâchait la touche tenue par l'autre. La
+   capture assure qu'on reçoit toujours le relâchement, même si le pouce a
+   glissé hors de la touche entre-temps — sans quoi le combattant restait à
+   courir tout seul. */
+const doigts = new Map();
+
+function presserTouche(k){ if (!touches[k]) pressees.add(k); touches[k] = true; }
+
+function relacherManettes(){
+  doigts.forEach(k => { touches[k] = false; });
+  doigts.clear();
+}
+
 document.querySelectorAll('#pad button').forEach(b => {
   const k = b.dataset.k;
-  const on = e => { e.preventDefault(); if (!touches[k]) pressees.add(k); touches[k] = true; };
-  const off = e => { e.preventDefault(); touches[k] = false; };
-  b.addEventListener('pointerdown', on);
-  b.addEventListener('pointerup', off);
-  b.addEventListener('pointerleave', off);
-  b.addEventListener('pointercancel', off);
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch (_){}
+    doigts.set(e.pointerId, k);
+    presserTouche(k);
+  });
+  const lever = e => {
+    if (doigts.get(e.pointerId) !== k) return;
+    doigts.delete(e.pointerId);
+    touches[k] = false;
+  };
+  b.addEventListener('pointerup', lever);
+  b.addEventListener('pointercancel', lever);
 });
+
+/* Filet : si un relâchement se perd — capture refusée, doigt sorti de la page,
+   onglet masqué — la touche resterait enfoncée et le combattant courrait seul.
+   On écoute donc aussi la fenêtre, qui voit tout. */
+addEventListener('pointerup', e => {
+  const k = doigts.get(e.pointerId);
+  if (k === undefined) return;
+  doigts.delete(e.pointerId);
+  touches[k] = false;
+});
+addEventListener('pointercancel', e => {
+  const k = doigts.get(e.pointerId);
+  if (k === undefined) return;
+  doigts.delete(e.pointerId);
+  touches[k] = false;
+});
+addEventListener('visibilitychange', () => { if (document.hidden) relacherManettes(); });
 
 /* ─────────────────────────  état  ───────────────────────── */
 
@@ -56,34 +104,6 @@ let ordreSurvie = [], vague = 0;
 let signatureT = 0;
 
 const fond = new Fond(0);
-const eclats = [];
-
-function encre(x, y, dir, col, n){
-  for (let i = 0; i < n; i++){
-    eclats.push({
-      x, y, col,
-      vx: dir * (.8 + Math.random() * 4.6), vy: -3.4 + Math.random() * 2.2,
-      t: 0, vie: 14 + Math.random() * 12, s: 1.3 + Math.random() * 2.8
-    });
-  }
-}
-function eclatsMaj(){
-  for (let i = eclats.length - 1; i >= 0; i--){
-    const e = eclats[i];
-    e.t++; e.vy += .34; e.x += e.vx; e.y += e.vy; e.vx *= .95;
-    if (e.t >= e.vie) eclats.splice(i, 1);
-  }
-}
-function eclatsDessin(){
-  ctx.save();
-  for (const e of eclats){
-    ctx.globalAlpha = Math.max(0, 1 - e.t / e.vie) * .9;
-    ctx.fillStyle = e.col;
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.s * (1 - e.t / e.vie * .5), 0, 7); ctx.fill();
-  }
-  ctx.restore();
-}
-
 /* ─────────────────────────  cycle d'une partie  ───────────────────────── */
 
 const melanger = t => t.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
@@ -117,7 +137,7 @@ function nouvelleManche(pvJ1){
   j2.reset(660, -1);
   chrono = mode.chrono * 60;
   phase = 'pret'; pt = 100; secousse = 0; gel = 0;
-  eclats.length = 0;
+  effetsVider();
 }
 
 function changerDecor(idx){
@@ -197,27 +217,45 @@ function encaisser(coup, cible){
   if (!coup) return;
   gel = coup.gel;
   secousse = coup.secousse;
-  encre(coup.ix, coup.iy, coup.dir, coup.pare ? KIN : WASHI, coup.pare ? 7 : 13);
+  impact(coup);                        // giclée, rais et étoile : voir effets.js
   if (coup.ko) finManche(cible === j1 ? j2 : j1);
 }
 
 /* ─────────────────────────  rendu  ───────────────────────── */
 
+/* L'estampe se pose en trois passes : les plans du fond, le plan d'action
+   (combattants et éclats, qui prennent la secousse pleine), puis l'avant-plan
+   et le voile. Chaque plan de décor applique lui-même sa dérive et sa part de
+   secousse — c'est là que naît la profondeur. Le HUD, dessiné hors de toute
+   translation, reste immobile. */
 function dessiner(){
-  ctx.save();
   const sx = (Math.random() - .5) * secousse * 2, sy = (Math.random() - .5) * secousse * 2;
+
+  // L'arrêt sur image fige tout — y compris le sillage, qu'on veut justement
+  // pouvoir regarder pendant qu'il dure.
+  if (gel <= 0){
+    fond.maj(); effetsMaj(); regardMaj(j1, j2);
+    sillageMaj(j1); sillageMaj(j2);
+  }
+
+  fond.dessin(ctx, sx, sy, false);
+
+  ctx.save();
   ctx.translate(sx, sy);
-
-  fond.dessin(ctx);
-  if (gel <= 0){ fond.maj(); eclatsMaj(); }   // l'arrêt sur image fige tout
-
   const ordre = j1.y <= j2.y ? [j1, j2] : [j2, j1];
+  ordre.forEach(f => sillageDessin(ctx, f));      // le sillage passe derrière
   ordre.forEach(f => dessinerCombattant(ctx, f));
-
-  eclatsDessin();
-  fond.ciel.dessin(ctx);
-
+  effetsDessin(ctx);                              // l'encre de l'impact devant
   ctx.restore();
+
+  fond.dessin(ctx, sx, sy, true);
+
+  ctx.save();                                 // ce qui tombe passe devant tout
+  ctx.translate(sx * 1.3, sy * 1.3);
+  fond.ciel.dessin(ctx);
+  ctx.restore();
+
+  grainPapier(ctx);                           // le papier, lui, ne bouge pas
   hud();
 }
 
@@ -275,10 +313,12 @@ function annonce(){
 function afficher(enMenu){
   phase = enMenu ? 'menu' : phase;
   estampe.classList.toggle('en-menu', enMenu);
+  document.body.classList.toggle('en-combat', !enMenu);   // au pouce : plein écran
   hoteMenu.hidden = !enMenu;
   cv.hidden = enMenu;
   document.getElementById('barre').hidden = enMenu;
   document.getElementById('pad').hidden = enMenu;
+  relacherManettes();        // un doigt posé pendant la bascule resterait collé
 }
 
 function ouvrirMenu(){

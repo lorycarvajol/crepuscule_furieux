@@ -78,8 +78,16 @@ canvas{display:block; width:100%; height:auto; background:#0C1226; touch-action:
 
 .ecran{
   --enc:#E9DCC2;
+  position:relative;
   padding:30px 30px 24px; color:var(--enc);
   font-size:13px; line-height:1.6;
+}
+/* Le menu partage la feuille du combat : même grain, en surimpression, pour que
+   les deux moitiés du cadre soient bien la même estampe. Le canvas peint le
+   sien (`grainPapier`), le menu est en DOM et prend celui du papier de la page. */
+.ecran::after{
+  content:''; position:absolute; inset:0; pointer-events:none; opacity:.07;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='150' height='150' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .ecran-tete{margin-bottom:26px}
 .ecran-mon{
@@ -226,14 +234,6 @@ canvas{display:block; width:100%; height:auto; background:#0C1226; touch-action:
 
 /* ──────────────────  manettes et notes  ────────────────── */
 
-.pad{display:none; gap:9px; margin-top:14px; justify-content:space-between}
-.pad .grp{display:flex; gap:9px}
-.pad button{
-  width:64px; height:60px; padding:0; display:flex; flex-direction:column;
-  align-items:center; justify-content:center; gap:2px;
-}
-.pad i{font-style:normal; font-family:var(--mincho); font-size:19px; line-height:1}
-.pad em{font-style:normal; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--sumi-clair)}
 
 .barre{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:18px}
 select,.barre button{
@@ -241,14 +241,8 @@ select,.barre button{
   background:var(--washi-clair); border:1px solid var(--sumi); border-radius:2px;
   padding:8px 13px; cursor:pointer; transition:background .14s, color .14s;
 }
-.pad button{
-  font-family:var(--gothic); font-size:13px; color:var(--sumi);
-  background:var(--washi-clair); border:1px solid var(--sumi); border-radius:2px;
-  cursor:pointer; transition:background .14s, color .14s;
-}
-select:hover,.barre button:hover,.pad button:hover{background:var(--sumi); color:var(--washi-clair)}
-.pad button:hover em{color:rgba(243,234,214,.7)}
-.barre button:active,.pad button:active{transform:translateY(1px)}
+select:hover,.barre button:hover{background:var(--sumi); color:var(--washi-clair)}
+.barre button:active{transform:translateY(1px)}
 #rejouer{border-color:var(--shu); color:var(--shu)}
 #rejouer:hover{background:var(--shu); color:var(--washi-clair)}
 :focus-visible{outline:2px solid var(--shu); outline-offset:2px}
@@ -272,11 +266,84 @@ kbd{
 }
 
 @media (max-width:760px){
-  .pad{display:flex}
   h1{font-size:20px; letter-spacing:.2em}
   .ecran{padding:22px 18px 18px}
   .camps{grid-template-columns:1fr; gap:20px}
   .ecran-pied{flex-direction:column; align-items:stretch}
   .commencer{justify-content:center}
 }
+/* ──────────────────  指 — le jeu au pouce  ──────────────────
+
+   Mobile d'abord : sur un appareil tactile, l'estampe prend tout l'écran dès que
+   le combat commence, et les manettes se posent dessus, dans les deux coins bas
+   — là où le décor est le plus calme et où les pouces tombent d'eux-mêmes. Le
+   centre, où se joue le duel, n'est jamais couvert.
+
+   Le menu, lui, garde la page entière : il se lit assis, en défilant. */
+
+.pad{display:none}
+.tourner{display:none}
+.au-pouce{display:none}                 /* ne parler du pouce qu'au pouce */
+
+@media (max-width:900px), (pointer:coarse){
+
+  body.en-combat{padding:0; background:var(--sumi); overflow:hidden}
+  body.en-combat .tate,
+  body.en-combat header,
+  body.en-combat .notes,
+  body.en-combat .barre{display:none}
+  body.en-combat .wrap{
+    max-width:none; height:100vh; height:100dvh;
+    display:flex; align-items:center;
+  }
+  body.en-combat .estampe{width:100%; padding:0}
+  body.en-combat .estampe::after{inset:0}
+  body.en-combat .sceau{display:none}
+
+  .pad{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    position:absolute; left:0; right:0; bottom:0;
+    padding:10px calc(10px + env(safe-area-inset-right, 0px))
+            calc(10px + env(safe-area-inset-bottom, 0px))
+            calc(10px + env(safe-area-inset-left, 0px));
+    pointer-events:none;                     /* seules les touches captent */
+  }
+  /* Deux rangees de deux : la rangee du bas tombe sous le pouce, on y met donc
+     les coups, et les specials au-dessus. */
+  .pouce{display:grid; grid-template-columns:repeat(2, 58px); gap:7px; pointer-events:auto}
+
+  .au-pouce{display:inline}
+  .au-pouce .mon{font-family:var(--mincho); font-size:15px; color:var(--shu)}
+
+  .tche{
+    height:52px; padding:0;
+    display:flex; align-items:baseline; justify-content:center; gap:3px;
+    font-family:var(--mincho); font-size:22px; line-height:1;
+    color:rgba(243,234,214,.92);
+    background:rgba(23,19,16,.42);
+    border:1px solid rgba(233,220,194,.34); border-radius:3px;
+    cursor:pointer; touch-action:none;
+    user-select:none; -webkit-user-select:none;
+    -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+  }
+  .tche i{font-style:normal}
+  .tche em{font-style:normal; font-size:11px; opacity:.72}
+  .tche:active{background:var(--shu); border-color:var(--shu); color:var(--washi-clair)}
+  .tche-spe{border-color:rgba(201,162,39,.55); color:#E8C15C}
+  .tche-spe:active{background:var(--kin); border-color:var(--kin); color:var(--sumi)}
+
+  .tourner{
+    position:absolute; left:0; right:0; bottom:-30px; margin:0;
+    text-align:center; font-family:var(--mincho);
+    font-size:12px; letter-spacing:.14em; color:var(--sumi-clair);
+  }
+}
+
+/* En portrait l'estampe ne remplit rien : on invite a tourner, sans bloquer —
+   un appareil dont la rotation est verrouillee doit rester jouable. */
+@media (max-width:900px) and (orientation:portrait),
+       (pointer:coarse) and (orientation:portrait){
+  body.en-combat .tourner{display:block}
+}
+
 @media (prefers-reduced-motion:reduce){ *{transition:none !important} }

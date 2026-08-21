@@ -166,6 +166,7 @@ function frappe(a, d){
 
   return {
     pare, ko, secousse: pare ? 2 : A.secousse, gel: pare ? 3 : 5,
+    aura: A.aura || null,                // de quoi teinter l'encre d'un spécial
     dir: d.x >= a.x ? 1 : -1,
     ix: (Math.max(x1, hx1) + Math.min(x2, hx2)) / 2,
     iy: (Math.max(y1, hy1) + Math.min(y2, hy2)) / 2
@@ -374,6 +375,95 @@ function pinceauSpecial(ctx, f, A, ph, ext){
   ctx.textAlign = 'left';
 }
 
+/* ─────────────────────────  骨 — poser un squelette  ───────────────────── */
+
+/* Cinématique directe d'un membre à deux segments. Les angles suivent la
+   convention de POSES : degrés depuis la verticale basse, positifs vers
+   l'avant. Rend les six coordonnées de la ligne brisée épaule–coude–main.
+
+   L'étirement est le seul endroit où agit `allonge`, et il faut deux choses
+   à la fois : qu'un membre au repos vaille 1 quelle que soit la fiche — sinon
+   Ren aurait les pieds sous le sol et Yuki flotterait — et qu'un membre à
+   pleine extension vaille `etire × allonge`, pour que la portée dessinée suive
+   la portée réelle du coup. D'où l'effet de l'allonge introduit en proportion
+   de l'étirement : nul au repos, entier à pleine extension. Sans ce dosage,
+   le pied de Ren s'arrêtait onze pixels avant sa propre boîte de touche. */
+function chaine(ox, oy, art, l1, l2, allonge){
+  const s = art[2] === undefined ? 1 : art[2];
+  const part = Math.min(1, Math.max(0, (s - 1) / (ETIRE_PLEIN - 1)));
+  const e = s * (1 + (allonge - 1) * part);
+  const r1 = art[0] * Math.PI / 180, r2 = art[1] * Math.PI / 180;
+  const x1 = ox + Math.sin(r1) * l1 * e, y1 = oy + Math.cos(r1) * l1 * e;
+  return [ox, oy, x1, y1, x1 + Math.sin(r2) * l2 * e, y1 + Math.cos(r2) * l2 * e];
+}
+
+function traceMembre(ctx, p){
+  ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]);
+}
+
+const ent = (a, b, u) => a + (b - a) * u;
+
+/* Mêle deux poses. Toutes portent les mêmes clés, ce qui permet de parcourir
+   l'une pour lire l'autre. L'étirement absent vaut 1. */
+function meler(a, b, u){
+  const m = {};
+  for (const k in a){
+    const va = a[k], vb = b[k];
+    if (Array.isArray(va)){
+      m[k] = [ent(va[0], vb[0], u), ent(va[1], vb[1], u),
+              ent(va[2] === undefined ? 1 : va[2], vb[2] === undefined ? 1 : vb[2], u)];
+    } else {
+      m[k] = ent(va, vb, u);
+    }
+  }
+  return m;
+}
+
+/* 緩急 — les courbes. Un jeu de combat se sent dans celles-ci bien plus que
+   dans les poses : `ELAN` dépasse sa cible avant d'y revenir, ce qui donne au
+   coup son fouetté ; `SORTIE` part franc et se pose ; `DOUX` relie sans heurt. */
+const SORTIE = u => 1 - Math.pow(1 - u, 3);
+const DOUX   = u => u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3) / 2;
+const ELAN   = u => { const c = 1.9; return 1 + (c+1)*Math.pow(u-1, 3) + c*Math.pow(u-1, 2); };
+
+/* La pose d'un combattant à cette image.
+
+   Un coup se joue en trois temps calés sur les mêmes nombres que la logique de
+   combat : `startup` arme, `active` frappe, le reste range. Le dessin ne
+   décide de rien — il ne fait que rendre lisible ce que le moteur compte déjà,
+   si bien qu'un coup rapide *paraît* rapide sans qu'on ait à le régler deux
+   fois. */
+function poseDe(f){
+  if (f.st === 'ko')     return POSES.ko;
+  if (f.st === 'touche') return POSES.touche;
+  if (f.st === 'block')  return POSES.block;
+  if (f.st === 'saut')   return POSES.saut;
+
+  if (f.st === 'attaque' && f.atk){
+    const A = f.atk, g = A.geste;
+    if (f.t < A.startup)
+      return meler(POSES.garde, POSES[g + 'Arme'], SORTIE(f.t / A.startup));
+    if (f.t < A.startup + A.active)
+      return meler(POSES[g + 'Arme'], POSES[g + 'Frappe'],
+                   ELAN((f.t - A.startup) / A.active));
+    const rec = Math.max(1, Math.round(A.recover * f.hate));
+    const u = Math.min(1, (f.t - A.startup - A.active) / rec);
+    return u < .4
+      ? meler(POSES[g + 'Frappe'], POSES[g + 'Retour'], SORTIE(u / .4))
+      : meler(POSES[g + 'Retour'], POSES.garde, DOUX((u - .4) / .6));
+  }
+
+  if (f.st === 'marche')
+    return meler(POSES.marcheA, POSES.marcheB, (Math.sin(f.anim / 5) + 1) / 2);
+
+  return meler(POSES.garde, POSES.souffle, (Math.sin(f.anim / 16) + 1) / 2);
+}
+
+/* ─────────────────────────  le combattant  ───────────────────────── */
+
+/* Ordre de profondeur : membres arrière, puis le corps, puis membres avant.
+   Les membres arrière prennent la teinte d'ombre — c'est ce qui creuse la
+   silhouette maintenant que les bras peuvent franchement se croiser. */
 function dessinerCombattant(ctx, f){
   ctx.save();
   ctx.globalAlpha = 0.30; ctx.fillStyle = '#0B0806';
@@ -387,40 +477,38 @@ function dessinerCombattant(ctx, f){
 
   if (f.st === 'ko'){ ctx.rotate(-1.35); ctx.translate(-16, -6); }
 
-  const bob = f.st === 'idle' ? Math.sin(f.anim/16) * 2 : 0;
-  const pas = f.st === 'marche' ? Math.sin(f.anim/5) * 12 : 0;
+  const P = poseDe(f);
   const A = f.st === 'attaque' ? f.atk : null;
   const ph = A ? (f.t < A.startup ? 0 : f.t < A.startup + A.active ? 1 : 2) : -1;
   const ext = ph === 1 ? 1 : ph === 0 ? 0.35 : ph === 2 ? 0.5 : 0;
-  const penche = f.st === 'touche' ? -8 : f.st === 'block' ? -5 : A && A.geste === 'pied' ? -6 : 0;
-  const all = f.allonge;                       // l'allonge se voit sur les membres
+  const all = f.allonge;
 
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
-  // 脚 — jambes
-  if (f.st === 'saut'){
-    membre(ctx, o, 9, () => { ctx.moveTo(-2,-34); ctx.lineTo(-16,-18); ctx.lineTo(-8,-6); });
-    membre(ctx, o, 9, () => { ctx.moveTo(2,-34); ctx.lineTo(16,-20); ctx.lineTo(22,-10); });
-  } else if (A && A.geste === 'pied' && ph >= 0){
-    const kx = (22 + 44*ext) * all, ky = -46 - 4*ext;
-    membre(ctx, o, 9, () => { ctx.moveTo(-2,-34); ctx.lineTo(-10,-16); ctx.lineTo(-12,0); });
-    membre(ctx, o, 9, () => { ctx.moveTo(2,-34); ctx.lineTo(kx*0.55,-42); ctx.lineTo(kx,ky); });
-    if (ph === 1){                                   // 払い — l'arc de pinceau
-      ctx.save();
-      ctx.strokeStyle = 'rgba(243,233,214,.55)'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(4, -40, 64 * all, -0.95, 0.22); ctx.stroke();
-      ctx.strokeStyle = 'rgba(243,233,214,.9)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(4, -40, 70 * all, -0.75, 0.10); ctx.stroke();
-      ctx.restore();
-    }
-  } else {
-    membre(ctx, o, 9, () => { ctx.moveTo(-2,-34); ctx.lineTo(-6-pas*0.4,-16); ctx.lineTo(-10-pas,0); });
-    membre(ctx, o, 9, () => { ctx.moveTo(2,-34); ctx.lineTo(8+pas*0.4,-16); ctx.lineTo(12+pas,0); });
+  const hy = -34 + P.hanche;                   // la hanche : l'origine du buste
+
+  // 脚 — les jambes, dans le repère racine : le buste tourne, elles non
+  const jAr = chaine(-2, hy, P.jambeAr, OS.cuisse, OS.tibia, all);
+  const jAv = chaine( 2, hy, P.jambeAv, OS.cuisse, OS.tibia, all);
+  membre(ctx, o, 9, () => traceMembre(ctx, jAr));
+  membre(ctx, o, 9, () => traceMembre(ctx, jAv));
+
+  if (A && A.geste === 'pied' && ph === 1){    // 払い — l'arc de pinceau
+    ctx.save();
+    ctx.strokeStyle = 'rgba(243,233,214,.55)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(4, -40, 64 * all, -0.95, 0.22); ctx.stroke();
+    ctx.strokeStyle = 'rgba(243,233,214,.9)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(4, -40, 70 * all, -0.75, 0.10); ctx.stroke();
+    ctx.restore();
   }
 
   ctx.save();
-  ctx.translate(0, -34 + bob);
-  ctx.rotate(penche * Math.PI / 180);
+  ctx.translate(0, hy);
+  ctx.rotate(P.buste * Math.PI / 180);
+
+  // 腕（奥）— le bras arrière passe derrière le buste
+  const bAr = chaine(-6, -38, P.brasAr, OS.bras, OS.avantBras, all);
+  membre(ctx, o, 8, () => traceMembre(ctx, bAr));
 
   // 袴 — le hakama sur les hanches
   ctx.fillStyle = o;
@@ -448,39 +536,27 @@ function dessinerCombattant(ctx, f){
   ctx.fillRect(-16, -12, 32, 8);
   ctx.fillRect(-4, -12, 6, 13);
 
-  // 腕 — bras
-  if (f.st === 'block'){
-    membre(ctx, c, 8, () => { ctx.moveTo(-10,-38); ctx.lineTo(10,-24); });
-    membre(ctx, c, 8, () => { ctx.moveTo(10,-38); ctx.lineTo(-6,-22); });
-    ctx.save();                                       // 気 — l'arc de garde,
-    const solide = 1 - f.parade;                      // d'autant plus net que
+  // 腕（前）— le bras avant, par-dessus
+  // 突き — la traînée du poing vivait ici, dessinée en supposant la pose ;
+  // `sillageDessin` la relève maintenant de la main elle-même (effets.js).
+  const bAv = chaine(6, -38, P.brasAv, OS.bras, OS.avantBras, all);
+  membre(ctx, c, 8, () => traceMembre(ctx, bAv));
+
+  if (f.st === 'block'){                       // 気 — l'arc de garde, d'autant
+    ctx.save();                                // plus net que la garde tient
+    const solide = 1 - f.parade;
     ctx.strokeStyle = 'rgba(201,162,39,' + (.18 + solide * .38).toFixed(2) + ')';
-    ctx.lineWidth = 1.6 + solide * 2.2;               // la garde tient
+    ctx.lineWidth = 1.6 + solide * 2.2;
     ctx.beginPath(); ctx.arc(6, -30, 30, -1.05, 1.05); ctx.stroke();
     ctx.restore();
-  } else if (A && A.geste === 'poing' && ph >= 0){
-    const px = (14 + 40*ext) * all;
-    if (ph === 1){                                    // 突き — la traînée
-      ctx.save();
-      ctx.fillStyle = 'rgba(243,233,214,.62)';
-      ctx.beginPath();
-      ctx.moveTo(px - 52, -40);
-      ctx.quadraticCurveTo(px - 12, -47, px + 12, -36);
-      ctx.quadraticCurveTo(px - 12, -29, px - 52, -33);
-      ctx.fill();
-      ctx.restore();
-    }
-    membre(ctx, c, 8, () => { ctx.moveTo(6,-38); ctx.lineTo(px*0.6,-36); ctx.lineTo(px,-36); });
-    membre(ctx, c, 8, () => { ctx.moveTo(-6,-38); ctx.lineTo(-14,-26); ctx.lineTo(-8,-16); });
-  } else if (f.st === 'touche'){
-    membre(ctx, c, 8, () => { ctx.moveTo(6,-38); ctx.lineTo(2,-22); ctx.lineTo(-6,-14); });
-    membre(ctx, c, 8, () => { ctx.moveTo(-6,-38); ctx.lineTo(-18,-30); ctx.lineTo(-22,-18); });
-  } else {
-    membre(ctx, c, 8, () => { ctx.moveTo(6,-38); ctx.lineTo(14,-28+pas*0.2); ctx.lineTo(10,-16); });
-    membre(ctx, c, 8, () => { ctx.moveTo(-6,-38); ctx.lineTo(-14,-28-pas*0.2); ctx.lineTo(-10,-16); });
   }
 
-  // 頭 — la tête
+  // 頭 — la tête et ses rubans, inclinées ensemble depuis la nuque
+  ctx.save();
+  ctx.translate(2, -46);
+  ctx.rotate(P.tete * Math.PI / 180);
+  ctx.translate(-2, 46);
+
   ctx.fillStyle = c;
   ctx.beginPath(); ctx.arc(2, -58, 13, 0, 7); ctx.fill();
   cerner(ctx, 2);
@@ -496,6 +572,7 @@ function dessinerCombattant(ctx, f){
   ctx.quadraticCurveTo(-24,-60+fl, -35,-51+fl*1.5); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-10,-60);
   ctx.quadraticCurveTo(-21,-52-fl, -29,-42-fl*1.3); ctx.stroke();
+  ctx.restore();
 
   ctx.restore();
 
